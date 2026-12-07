@@ -1,10 +1,16 @@
 
-// Load environment variables
+// ==========================================
+// LOAD ENVIRONMENT VARIABLES
+// ==========================================
+
 if (process.env.NODE_ENV !== "production") {
     require("dotenv").config();
 }
 
-// Import required modules
+// ==========================================
+// IMPORT REQUIRED MODULES
+// ==========================================
+
 const express = require("express");
 const app = express();
 const mongoose = require("mongoose");
@@ -34,12 +40,18 @@ const PORT = process.env.PORT || 8080;
 const dbUrl = process.env.ATLASDB_URL;
 const secret = process.env.SECRET;
 
+// Check environment variables
+
 if (!dbUrl) {
-    throw new Error("ATLASDB_URL is missing. Check Render environment variables.");
+    throw new Error(
+        "ATLASDB_URL is missing. Check Render environment variables."
+    );
 }
 
 if (!secret) {
-    throw new Error("SECRET is missing. Check Render environment variables.");
+    throw new Error(
+        "SECRET is missing. Check Render environment variables."
+    );
 }
 
 // ==========================================
@@ -47,16 +59,19 @@ if (!secret) {
 // ==========================================
 
 app.set("views", path.join(__dirname, "views"));
+
 app.set("view engine", "ejs");
 
 app.engine("ejs", ejsMate);
 
 app.use(express.urlencoded({ extended: true }));
+
 app.use(methodOverride("_method"));
 
 app.use(express.static(path.join(__dirname, "public")));
 
-// Render runs behind a proxy
+// Render proxy configuration
+
 if (process.env.NODE_ENV === "production") {
     app.set("trust proxy", 1);
 }
@@ -66,6 +81,7 @@ if (process.env.NODE_ENV === "production") {
 // ==========================================
 
 const store = MongoStore.create({
+
     mongoUrl: dbUrl,
 
     crypto: {
@@ -73,10 +89,11 @@ const store = MongoStore.create({
     },
 
     touchAfter: 24 * 3600
+
 });
 
 store.on("error", (err) => {
-    console.log("ERROR IN SESSION MONGOSTORE:", err);
+    console.error("MONGODB SESSION STORE ERROR:", err);
 });
 
 // ==========================================
@@ -84,6 +101,7 @@ store.on("error", (err) => {
 // ==========================================
 
 const sessionOptions = {
+
     store: store,
 
     secret: secret,
@@ -93,6 +111,7 @@ const sessionOptions = {
     saveUninitialized: false,
 
     cookie: {
+
         expires: Date.now() + 7 * 24 * 60 * 60 * 1000,
 
         maxAge: 7 * 24 * 60 * 60 * 1000,
@@ -102,10 +121,16 @@ const sessionOptions = {
         secure: process.env.NODE_ENV === "production",
 
         sameSite: "lax"
+
     }
+
 };
 
+// Register session middleware ONLY ONCE
+
 app.use(session(sessionOptions));
+
+// Flash middleware ONLY ONCE
 
 app.use(flash());
 
@@ -114,11 +139,13 @@ app.use(flash());
 // ==========================================
 
 app.use(passport.initialize());
+
 app.use(passport.session());
 
 passport.use(new LocalStrategy(User.authenticate()));
 
 passport.serializeUser(User.serializeUser());
+
 passport.deserializeUser(User.deserializeUser());
 
 // ==========================================
@@ -131,18 +158,27 @@ app.use((req, res, next) => {
 
     res.locals.error = req.flash("error");
 
-    res.locals.currUser = req.user;
+    // Make currUser available in every EJS template
+
+    res.locals.currUser = req.user || null;
 
     next();
+
 });
 
 // ==========================================
-// ROUTES
+// APPLICATION ROUTES
 // ==========================================
+
+// Listings routes
 
 app.use("/listings", listingRouter);
 
+// Reviews routes
+
 app.use("/listings/:id/reviews", reviewRouter);
+
+// User authentication routes
 
 app.use("/", userRouter);
 
@@ -161,6 +197,10 @@ app.all("/{*any}", (req, res, next) => {
 // ==========================================
 
 app.use((err, req, res, next) => {
+
+    console.error("APPLICATION ERROR:", err);
+
+    console.error("ERROR STACK:", err.stack);
 
     const {
         status = 500,
@@ -182,14 +222,18 @@ async function startServer() {
     try {
 
         // Connect to MongoDB Atlas
+
         await mongoose.connect(dbUrl);
 
         console.log("Connected to MongoDB Atlas successfully!");
 
-        // Start Express server only after DB connection
+        // Start Express server after successful DB connection
+
         app.listen(PORT, () => {
 
-            console.log(`WanderLust server running on port ${PORT}`);
+            console.log(
+                `WanderLust server running on port ${PORT}`
+            );
 
         });
 
@@ -202,4 +246,7 @@ async function startServer() {
     }
 
 }
+
+// Start application
+
 startServer();
