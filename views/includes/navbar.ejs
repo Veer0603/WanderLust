@@ -30,9 +30,14 @@
     padding-left: 0.8rem;
     padding-right: 0.8rem;
   }
+
+  .navbar {
+    background-color: white;
+  }
 </style>
 
 <nav class="navbar navbar-expand-md bg-body-light border-bottom sticky-top">
+
   <div class="container-fluid">
 
     <!-- Brand Logo -->
@@ -48,21 +53,32 @@
       data-bs-target="#navbarNavAltMarkup"
       aria-controls="navbarNavAltMarkup"
       aria-expanded="false"
-      aria-label="Toggle navigation"
-    >
+      aria-label="Toggle navigation">
+
       <span class="navbar-toggler-icon"></span>
+
     </button>
 
     <div class="collapse navbar-collapse" id="navbarNavAltMarkup">
 
       <!-- Left Navigation -->
       <div class="navbar-nav">
-        <a class="nav-link" href="/listings">Explore</a>
+
+        <a class="nav-link" href="/listings">
+          Explore
+        </a>
+
       </div>
 
       <!-- Search Bar -->
       <div class="navbar-nav ms-auto me-auto">
-        <form class="d-flex" role="search" action="/listings" method="GET">
+
+        <form
+          class="d-flex"
+          role="search"
+          action="/listings"
+          method="GET">
+
           <input
             class="form-control me-2 search-input"
             type="search"
@@ -72,40 +88,46 @@
           />
 
           <button class="btn btn-search" type="submit">
+
             <i class="fa-solid fa-magnifying-glass"></i>
+
           </button>
+
         </form>
+
       </div>
 
       <!-- Right Navigation -->
-      
-<div class="navbar-nav ms-auto">
+      <div class="navbar-nav ms-auto">
 
-    <a class="nav-link" href="/listings/new">
-        Airbnb your home
-    </a>
+        <a class="nav-link" href="/listings/new">
+          Airbnb your home
+        </a>
 
-    <% if (!currUser) { %>
+        <!-- Logged Out User -->
+        <% if (typeof currUser === "undefined" || !currUser) { %>
 
-        <a class="nav-link" href="/signup">
+          <a class="nav-link" href="/signup">
             <b>Sign Up</b>
-        </a>
+          </a>
 
-        <a class="nav-link" href="/login">
+          <a class="nav-link" href="/login">
             <b>Log in</b>
-        </a>
+          </a>
 
-    <% } else { %>
+        <% } else { %>
 
-        <a class="nav-link" href="/logout">
+          <!-- Logged In User -->
+          <a class="nav-link" href="/logout">
             <b>Log out</b>
-        </a>
+          </a>
 
-    <% } %>
+        <% } %>
 
-</div>
-
+      </div>
 
     </div>
+
   </div>
+
 </nav>

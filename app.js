@@ -8,7 +8,7 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 // ==========================================
-// 2. IMPORT MODULES
+// 2. IMPORT REQUIRED MODULES
 // ==========================================
 
 const express = require("express");
@@ -68,14 +68,34 @@ if (process.env.NODE_ENV === "production") {
 }
 
 // ==========================================
-// 5. MONGODB SESSION STORE
+// 5. INITIALIZE DEFAULT EJS VARIABLES
+// ==========================================
+
+// IMPORTANT: This must come BEFORE session middleware.
+// This ensures navbar.ejs always has defined variables,
+// even if session loading encounters an error.
+
+app.use((req, res, next) => {
+
+    res.locals.currUser = null;
+
+    res.locals.success = [];
+
+    res.locals.error = [];
+
+    next();
+
+});
+
+// ==========================================
+// 6. MONGODB SESSION STORE
 // ==========================================
 
 const store = MongoStore.create({
+
     mongoUrl: dbUrl,
 
-    // Use a fresh collection to avoid incompatible
-    // session records from the previous deployment.
+    // Use a fresh collection for application sessions.
     collectionName: "sessions_v2",
 
     crypto: {
@@ -83,17 +103,21 @@ const store = MongoStore.create({
     },
 
     touchAfter: 24 * 3600
+
 });
 
 store.on("error", (err) => {
+
     console.error("MONGODB SESSION STORE ERROR:", err);
+
 });
 
 // ==========================================
-// 6. EXPRESS SESSION CONFIGURATION
+// 7. EXPRESS SESSION CONFIGURATION
 // ==========================================
 
 const sessionOptions = {
+
     store: store,
 
     secret: secret,
@@ -103,6 +127,7 @@ const sessionOptions = {
     saveUninitialized: false,
 
     cookie: {
+
         maxAge: 7 * 24 * 60 * 60 * 1000,
 
         httpOnly: true,
@@ -110,63 +135,67 @@ const sessionOptions = {
         secure: process.env.NODE_ENV === "production",
 
         sameSite: "lax"
+
     }
+
 };
 
-// Register session ONLY ONCE
+// Register session only once
 app.use(session(sessionOptions));
 
-// Register flash ONLY ONCE
+// Register flash only once
 app.use(flash());
 
 // ==========================================
-// 7. PASSPORT AUTHENTICATION
+// 8. PASSPORT AUTHENTICATION
 // ==========================================
 
 app.use(passport.initialize());
+
 app.use(passport.session());
 
 passport.use(new LocalStrategy(User.authenticate()));
 
 passport.serializeUser(User.serializeUser());
+
 passport.deserializeUser(User.deserializeUser());
 
 // ==========================================
-// 8. GLOBAL RESPONSE LOCALS
+// 9. GLOBAL RESPONSE LOCALS
 // ==========================================
 
 app.use((req, res, next) => {
 
+    res.locals.currUser = req.user || null;
+
     res.locals.success = req.flash("success") || [];
 
     res.locals.error = req.flash("error") || [];
-
-    res.locals.currUser = req.user || null;
 
     next();
 
 });
 
 // ==========================================
-// 9. APPLICATION ROUTES
+// 10. APPLICATION ROUTES
 // ==========================================
 
-// Listings
-app.use("/listings", listingRouter);
-
-// Reviews
-app.use("/listings/:id/reviews", reviewRouter);
-
-// User authentication
-app.use("/", userRouter);
-
-// Homepage redirect
+// Homepage
 app.get("/", (req, res) => {
     res.redirect("/listings");
 });
 
+// Listings routes
+app.use("/listings", listingRouter);
+
+// Reviews routes
+app.use("/listings/:id/reviews", reviewRouter);
+
+// User authentication routes
+app.use("/", userRouter);
+
 // ==========================================
-// 10. 404 ERROR HANDLER
+// 11. 404 ERROR HANDLING
 // ==========================================
 
 app.all("/{*any}", (req, res, next) => {
@@ -178,7 +207,7 @@ app.all("/{*any}", (req, res, next) => {
 });
 
 // ==========================================
-// 11. GENERAL ERROR HANDLER
+// 12. GENERAL ERROR HANDLING
 // ==========================================
 
 app.use((err, req, res, next) => {
@@ -202,7 +231,7 @@ app.use((err, req, res, next) => {
 });
 
 // ==========================================
-// 12. DATABASE CONNECTION & SERVER START
+// 13. DATABASE CONNECTION & SERVER START
 // ==========================================
 
 async function startServer() {
@@ -214,7 +243,7 @@ async function startServer() {
 
         console.log("Connected to MongoDB Atlas successfully!");
 
-        // Start server after database connection
+        // Start server after successful DB connection
         app.listen(PORT, () => {
 
             console.log(`WanderLust server running on port ${PORT}`);
@@ -231,4 +260,5 @@ async function startServer() {
 
 }
 
+// Start application
 startServer();
