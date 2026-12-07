@@ -93,7 +93,9 @@ app.use((req, res, next) => {
 // ==========================================
 
 
+
 const store = MongoStore.create({
+
     mongoUrl: dbUrl,
 
     collectionName: "sessions_v2",
@@ -102,7 +104,11 @@ const store = MongoStore.create({
         secret: secret
     },
 
-    touchAfter: 24 * 3600
+    touchAfter: 24 * 3600,
+
+    // IMPORTANT: Store and retrieve session objects directly
+    stringify: false
+
 });
 
 store.on("error", (err) => {
