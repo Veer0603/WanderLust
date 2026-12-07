@@ -94,20 +94,19 @@ app.use((req, res, next) => {
 
 
 
+
 const store = MongoStore.create({
 
     mongoUrl: dbUrl,
 
-    collectionName: "sessions_v2",
+    // Completely fresh session collection
+    collectionName: "sessions_v3",
 
     crypto: {
         secret: secret
     },
 
-    touchAfter: 24 * 3600,
-
-    // IMPORTANT: Store and retrieve session objects directly
-    stringify: false
+    touchAfter: 24 * 3600
 
 });
 
@@ -125,6 +124,7 @@ const sessionOptions = {
     secret: secret,
     resave: false,
     saveUninitialized: false,
+
     cookie: {
         maxAge: 7 * 24 * 60 * 60 * 1000,
         httpOnly: true,
