@@ -87,24 +87,49 @@ app.use((req, res, next) => {
 
 });
 
+
 // ==========================================
-// 6. MONGODB SESSION STORE
+// MONGODB SESSION STORE
 // ==========================================
 
 const store = MongoStore.create({
 
     mongoUrl: dbUrl,
 
-    // Use a fresh collection for application sessions.
     collectionName: "sessions_v2",
 
     crypto: {
         secret: secret
     },
 
-    touchAfter: 24 * 3600
+    touchAfter: 24 * 3600,
+
+    // Handle both string and object session records
+    serialize: (session) => {
+        return JSON.stringify(session);
+    },
+
+    unserialize: (session) => {
+
+        // If already an object, return it directly
+        if (typeof session === "object" && session !== null) {
+            return session;
+        }
+
+        // If string, parse it normally
+        if (typeof session === "string") {
+            return JSON.parse(session);
+        }
+
+        throw new Error("Invalid MongoDB session format");
+    }
 
 });
+
+store.on("error", (err) => {
+    console.error("MONGODB SESSION STORE ERROR:", err);
+});
+
 
 store.on("error", (err) => {
 
