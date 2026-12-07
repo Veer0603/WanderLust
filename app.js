@@ -1,131 +1,206 @@
-if(process.env.NODE_ENV != "production"){
-    require('dotenv').config();
-}   
 
+// Load environment variables
+if (process.env.NODE_ENV !== "production") {
+    require("dotenv").config();
+}
 
-const express = require('express');
+// Import required modules
+const express = require("express");
 const app = express();
-const mongoose = require('mongoose');
-const path = require('path');
-const Listing = require("./models/listing.js");
-const { title } = require('process');
-const methodOverride = require('method-override');
-const ejsMate = require('ejs-mate');
-const wrapAsync = require("./utils/wrapAsync.js");
+const mongoose = require("mongoose");
+const path = require("path");
+const methodOverride = require("method-override");
+const ejsMate = require("ejs-mate");
+
 const ExpressError = require("./utils/ExpressError.js");
-const {listingSchema , reviewSchema} = require("./schema.js")
-const Review = require("./models/review.js");
-const session = require('express-session');
-const MongoStore = require('connect-mongo');
-const flash = require('connect-flash');
-const listingRouter = require('./routes/listing.js');
-const reviewRouter = require('./routes/review.js');
-const userRouter = require('./routes/user.js');
-const { maxHeaderSize } = require('http');
-const passport = require('passport');
-const LocalStrategy = require('passport-local').Strategy;
-const User = require('./models/user.js');
 
+const session = require("express-session");
+const MongoStore = require("connect-mongo");
+const flash = require("connect-flash");
 
+const passport = require("passport");
+const LocalStrategy = require("passport-local").Strategy;
+const User = require("./models/user.js");
 
-app.set("views",path.join(__dirname,"views"));
-app.set("view engine","ejs");
-app.use(express.urlencoded({extended : true}));
+const listingRouter = require("./routes/listing.js");
+const reviewRouter = require("./routes/review.js");
+const userRouter = require("./routes/user.js");
+
+// ==========================================
+// ENVIRONMENT VARIABLES
+// ==========================================
+
+const PORT = process.env.PORT || 8080;
+const dbUrl = process.env.ATLASDB_URL;
+const secret = process.env.SECRET;
+
+if (!dbUrl) {
+    throw new Error("ATLASDB_URL is missing. Check Render environment variables.");
+}
+
+if (!secret) {
+    throw new Error("SECRET is missing. Check Render environment variables.");
+}
+
+// ==========================================
+// EXPRESS CONFIGURATION
+// ==========================================
+
+app.set("views", path.join(__dirname, "views"));
+app.set("view engine", "ejs");
+
+app.engine("ejs", ejsMate);
+
+app.use(express.urlencoded({ extended: true }));
 app.use(methodOverride("_method"));
-app.engine('ejs',ejsMate);
-app.use(express.static(path.join(__dirname,"/public")));
 
-app.listen(3000,()=>{
-    console.log("server is running at : localhost:3000");
-})
+app.use(express.static(path.join(__dirname, "public")));
 
-const store= MongoStore.create({
-    mongoUrl : dbUrl,
-    crypto :{
-        secret : 'process.env.SECRET'
+// Render runs behind a proxy
+if (process.env.NODE_ENV === "production") {
+    app.set("trust proxy", 1);
+}
+
+// ==========================================
+// MONGODB SESSION STORE
+// ==========================================
+
+const store = MongoStore.create({
+    mongoUrl: dbUrl,
+
+    crypto: {
+        secret: secret
     },
-    touchAfter : 24*3600, 
+
+    touchAfter: 24 * 3600
 });
 
-store.on("error" , ()=>{
-    console.log("ERROR IN SESSION MONGOSTORE");
+store.on("error", (err) => {
+    console.log("ERROR IN SESSION MONGOSTORE:", err);
 });
+
+// ==========================================
+// EXPRESS SESSION CONFIGURATION
+// ==========================================
 
 const sessionOptions = {
-    store,
-    secret: "process.env.SECRET",
+    store: store,
+
+    secret: secret,
+
     resave: false,
-    saveUninitialized : true,
-    cookie :{
-        expires:Date.now()+7*24*60*60*1000,
-        maxAge:7*24*60*60*1000,
-        httpOnly:true,
-    },
+
+    saveUninitialized: false,
+
+    cookie: {
+        expires: Date.now() + 7 * 24 * 60 * 60 * 1000,
+
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+
+        httpOnly: true,
+
+        secure: process.env.NODE_ENV === "production",
+
+        sameSite: "lax"
+    }
 };
 
-// app.get("/",(req,res)=>{
-//     res.send("hi i am root");
-// })
-
-
-
 app.use(session(sessionOptions));
+
 app.use(flash());
+
+// ==========================================
+// PASSPORT CONFIGURATION
+// ==========================================
 
 app.use(passport.initialize());
 app.use(passport.session());
+
 passport.use(new LocalStrategy(User.authenticate()));
+
 passport.serializeUser(User.serializeUser());
 passport.deserializeUser(User.deserializeUser());
 
+// ==========================================
+// GLOBAL RESPONSE LOCALS
+// ==========================================
 
+app.use((req, res, next) => {
 
+    res.locals.success = req.flash("success");
 
-//for database connection
-const dbUrl=process.env.ATLASDB_URL;
-async function main() {
-  await mongoose.connect(dbUrl);
-  // use `await mongoose.connect('mongodb://user:password@127.0.0.1:27017/test');` if your database has auth enabled
-}
-main().then(()=>{
-    console.log("connected to db");
-}).catch((err)=>{
-    console.log(err);
-})
+    res.locals.error = req.flash("error");
 
-app.use((req,res,next)=>{
-    res.locals.success= req.flash("success");
-    res.locals.error= req.flash("error");
-    res.locals.currUser= req.user;
+    res.locals.currUser = req.user;
+
     next();
-})
+});
 
+// ==========================================
+// ROUTES
+// ==========================================
 
-// app.get("/demouser",async(req,res)=>{
-//     let fakeUser = new User({
-//         email:"student@gmail.com",
-//         username: "delta-student2"
-//     });
-//     console.log(require("passport-local-mongoose"));
-//     let registeredUser = await User.register(fakeUser,"helloworld");
-//     res.send(registeredUser);
-// })
+app.use("/listings", listingRouter);
 
-app.use("/listings",listingRouter);
-app.use("/listings/:id/reviews",reviewRouter);
-app.use("/",userRouter);
+app.use("/listings/:id/reviews", reviewRouter);
 
-//all other routes except our defined routes which will trigger the 404 error
-//copy all other routes before this as if not done so then any get/post request will be considered /{*any} and error will pop up
+app.use("/", userRouter);
+
+// ==========================================
+// 404 ERROR HANDLING
+// ==========================================
+
 app.all("/{*any}", (req, res, next) => {
+
     next(new ExpressError(404, "Page Not Found!"));
+
 });
 
-//Errors using expressError class
+// ==========================================
+// GENERAL ERROR HANDLING
+// ==========================================
+
 app.use((err, req, res, next) => {
-    
 
-    let { status = 500, message = "Something Went Wrong!" } = err;
+    const {
+        status = 500,
+        message = "Something Went Wrong!"
+    } = err;
 
-    res.status(status).render("./listings/error.ejs",{message});
+    res.status(status).render("./listings/error.ejs", {
+        message: message
+    });
+
 });
+
+// ==========================================
+// DATABASE CONNECTION & SERVER START
+// ==========================================
+
+async function startServer() {
+
+    try {
+
+        // Connect to MongoDB Atlas
+        await mongoose.connect(dbUrl);
+
+        console.log("Connected to MongoDB Atlas successfully!");
+
+        // Start Express server only after DB connection
+        app.listen(PORT, () => {
+
+            console.log(`WanderLust server running on port ${PORT}`);
+
+        });
+
+    } catch (err) {
+
+        console.error("SERVER STARTUP ERROR:", err);
+
+        process.exit(1);
+
+    }
+
+}
+
+startServer();
