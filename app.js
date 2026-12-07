@@ -95,16 +95,15 @@ app.use((req, res, next) => {
 
 
 
+
 const store = MongoStore.create({
 
     mongoUrl: dbUrl,
 
-    // Completely fresh session collection
-    collectionName: "sessions_v3",
+    // Use a completely fresh collection
+    collectionName: "sessions_v4",
 
-    crypto: {
-        secret: secret
-    },
+    // Do NOT add crypto.secret here
 
     touchAfter: 24 * 3600
 
@@ -115,14 +114,18 @@ store.on("error", (err) => {
 });
 
 
+
 // ==========================================
 // 7. EXPRESS SESSION CONFIGURATION
 // ==========================================
 
 const sessionOptions = {
     store: store,
+
     secret: secret,
+
     resave: false,
+
     saveUninitialized: false,
 
     cookie: {
