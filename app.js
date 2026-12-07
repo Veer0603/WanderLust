@@ -1,6 +1,6 @@
 
 // ==========================================
-// LOAD ENVIRONMENT VARIABLES
+// 1. LOAD ENVIRONMENT VARIABLES
 // ==========================================
 
 if (process.env.NODE_ENV !== "production") {
@@ -8,7 +8,7 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 // ==========================================
-// IMPORT REQUIRED MODULES
+// 2. IMPORT MODULES
 // ==========================================
 
 const express = require("express");
@@ -33,63 +33,56 @@ const reviewRouter = require("./routes/review.js");
 const userRouter = require("./routes/user.js");
 
 // ==========================================
-// ENVIRONMENT VARIABLES
+// 3. ENVIRONMENT VARIABLES
 // ==========================================
 
 const PORT = process.env.PORT || 8080;
 const dbUrl = process.env.ATLASDB_URL;
 const secret = process.env.SECRET;
 
-// Check environment variables
-
 if (!dbUrl) {
-    throw new Error(
-        "ATLASDB_URL is missing. Check Render environment variables."
-    );
+    throw new Error("ATLASDB_URL is missing from environment variables.");
 }
 
 if (!secret) {
-    throw new Error(
-        "SECRET is missing. Check Render environment variables."
-    );
+    throw new Error("SECRET is missing from environment variables.");
 }
 
 // ==========================================
-// EXPRESS CONFIGURATION
+// 4. EXPRESS CONFIGURATION
 // ==========================================
 
 app.set("views", path.join(__dirname, "views"));
-
 app.set("view engine", "ejs");
 
 app.engine("ejs", ejsMate);
 
 app.use(express.urlencoded({ extended: true }));
-
 app.use(methodOverride("_method"));
 
 app.use(express.static(path.join(__dirname, "public")));
 
 // Render proxy configuration
-
 if (process.env.NODE_ENV === "production") {
     app.set("trust proxy", 1);
 }
 
 // ==========================================
-// MONGODB SESSION STORE
+// 5. MONGODB SESSION STORE
 // ==========================================
 
 const store = MongoStore.create({
-
     mongoUrl: dbUrl,
+
+    // Use a fresh collection to avoid incompatible
+    // session records from the previous deployment.
+    collectionName: "sessions_v2",
 
     crypto: {
         secret: secret
     },
 
     touchAfter: 24 * 3600
-
 });
 
 store.on("error", (err) => {
@@ -97,11 +90,10 @@ store.on("error", (err) => {
 });
 
 // ==========================================
-// EXPRESS SESSION CONFIGURATION
+// 6. EXPRESS SESSION CONFIGURATION
 // ==========================================
 
 const sessionOptions = {
-
     store: store,
 
     secret: secret,
@@ -111,9 +103,6 @@ const sessionOptions = {
     saveUninitialized: false,
 
     cookie: {
-
-        expires: Date.now() + 7 * 24 * 60 * 60 * 1000,
-
         maxAge: 7 * 24 * 60 * 60 * 1000,
 
         httpOnly: true,
@@ -121,35 +110,29 @@ const sessionOptions = {
         secure: process.env.NODE_ENV === "production",
 
         sameSite: "lax"
-
     }
-
 };
 
-// Register session middleware ONLY ONCE
-
+// Register session ONLY ONCE
 app.use(session(sessionOptions));
 
-// Flash middleware ONLY ONCE
-
+// Register flash ONLY ONCE
 app.use(flash());
 
 // ==========================================
-// PASSPORT CONFIGURATION
+// 7. PASSPORT AUTHENTICATION
 // ==========================================
 
 app.use(passport.initialize());
-
 app.use(passport.session());
 
 passport.use(new LocalStrategy(User.authenticate()));
 
 passport.serializeUser(User.serializeUser());
-
 passport.deserializeUser(User.deserializeUser());
 
 // ==========================================
-// GLOBAL RESPONSE LOCALS
+// 8. GLOBAL RESPONSE LOCALS
 // ==========================================
 
 app.use((req, res, next) => {
@@ -165,33 +148,37 @@ app.use((req, res, next) => {
 });
 
 // ==========================================
-// APPLICATION ROUTES
+// 9. APPLICATION ROUTES
 // ==========================================
 
-// Listings routes
-
+// Listings
 app.use("/listings", listingRouter);
 
-// Reviews routes
-
+// Reviews
 app.use("/listings/:id/reviews", reviewRouter);
 
-// User authentication routes
-
+// User authentication
 app.use("/", userRouter);
 
+// Homepage redirect
+app.get("/", (req, res) => {
+    res.redirect("/listings");
+});
+
 // ==========================================
-// 404 ERROR HANDLING
+// 10. 404 ERROR HANDLER
 // ==========================================
 
 app.all("/{*any}", (req, res, next) => {
+
+    console.log("404 NOT FOUND:", req.method, req.originalUrl);
 
     next(new ExpressError(404, "Page Not Found!"));
 
 });
 
 // ==========================================
-// GENERAL ERROR HANDLING
+// 11. GENERAL ERROR HANDLER
 // ==========================================
 
 app.use((err, req, res, next) => {
@@ -200,19 +187,22 @@ app.use((err, req, res, next) => {
 
     console.error("ERROR STACK:", err.stack);
 
-    const {
-        status = 500,
-        message = "Something Went Wrong!"
-    } = err;
+    if (res.headersSent) {
+        return next(err);
+    }
 
-    res.status(status).render("./listings/error.ejs", {
+    const status = err.status || 500;
+
+    const message = err.message || "Something Went Wrong!";
+
+    res.status(status).render("listings/error.ejs", {
         message: message
     });
 
 });
 
 // ==========================================
-// DATABASE CONNECTION & SERVER START
+// 12. DATABASE CONNECTION & SERVER START
 // ==========================================
 
 async function startServer() {
@@ -220,18 +210,14 @@ async function startServer() {
     try {
 
         // Connect to MongoDB Atlas
-
         await mongoose.connect(dbUrl);
 
         console.log("Connected to MongoDB Atlas successfully!");
 
-        // Start Express server after successful DB connection
-
+        // Start server after database connection
         app.listen(PORT, () => {
 
-            console.log(
-                `WanderLust server running on port ${PORT}`
-            );
+            console.log(`WanderLust server running on port ${PORT}`);
 
         });
 
@@ -244,7 +230,5 @@ async function startServer() {
     }
 
 }
-
-// Start application
 
 startServer();
