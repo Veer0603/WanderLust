@@ -92,8 +92,8 @@ app.use((req, res, next) => {
 // MONGODB SESSION STORE
 // ==========================================
 
-const store = MongoStore.create({
 
+const store = MongoStore.create({
     mongoUrl: dbUrl,
 
     collectionName: "sessions_v2",
@@ -102,68 +102,33 @@ const store = MongoStore.create({
         secret: secret
     },
 
-    touchAfter: 24 * 3600,
-
-    // Handle both string and object session records
-    serialize: (session) => {
-        return JSON.stringify(session);
-    },
-
-    unserialize: (session) => {
-
-        // If already an object, return it directly
-        if (typeof session === "object" && session !== null) {
-            return session;
-        }
-
-        // If string, parse it normally
-        if (typeof session === "string") {
-            return JSON.parse(session);
-        }
-
-        throw new Error("Invalid MongoDB session format");
-    }
-
+    touchAfter: 24 * 3600
 });
 
 store.on("error", (err) => {
     console.error("MONGODB SESSION STORE ERROR:", err);
 });
 
-
-store.on("error", (err) => {
-
-    console.error("MONGODB SESSION STORE ERROR:", err);
-
-});
 
 // ==========================================
 // 7. EXPRESS SESSION CONFIGURATION
 // ==========================================
 
 const sessionOptions = {
-
     store: store,
-
     secret: secret,
-
     resave: false,
-
     saveUninitialized: false,
-
     cookie: {
-
         maxAge: 7 * 24 * 60 * 60 * 1000,
-
         httpOnly: true,
-
         secure: process.env.NODE_ENV === "production",
-
         sameSite: "lax"
-
     }
-
 };
+
+app.use(session(sessionOptions));
+app.use(flash());
 
 // Register session only once
 app.use(session(sessionOptions));
